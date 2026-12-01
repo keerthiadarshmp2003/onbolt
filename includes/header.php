@@ -110,6 +110,7 @@ $cartSummary = $activeSchoolId ? getCartTotals((int)$activeSchoolId) : ['count' 
                 <img src="<?= $siteLogo ?>" alt="OnBolt - Complete Branding Solutions" style="height: 44px; width: auto; object-fit: contain;">
             </a>
 
+            <?php if (empty($hideNavLinks)): ?>
             <nav class="nav-links">
                 <a href="<?= BASE_URL ?>/" class="nav-link <?= empty($activeNav) || $activeNav === 'home' ? 'active' : '' ?>">Home</a>
                 <a href="<?= BASE_URL ?>/about.php" class="nav-link <?= ($activeNav ?? '') === 'about' ? 'active' : '' ?>">About Us</a>
@@ -122,6 +123,7 @@ $cartSummary = $activeSchoolId ? getCartTotals((int)$activeSchoolId) : ['count' 
                 <a href="<?= BASE_URL ?>/gifts.php" class="nav-link <?= ($activeNav ?? '') === 'gifts' ? 'active' : '' ?>">Customised Gifts</a>
                 <a href="<?= BASE_URL ?>/contact.php" class="nav-link <?= ($activeNav ?? '') === 'contact' ? 'active' : '' ?>">Contact</a>
             </nav>
+            <?php endif; ?>
 
             <div class="nav-actions">
                 <a href="<?= BASE_URL ?>/schools/track-order.php" class="btn btn-outline btn-sm" style="white-space:nowrap; border-radius:9999px; font-weight:700;">
@@ -135,11 +137,13 @@ $cartSummary = $activeSchoolId ? getCartTotals((int)$activeSchoolId) : ['count' 
                     </svg>
                 </a>
 
+                <?php if (empty($hideNavLinks)): ?>
                 <button class="mobile-nav-toggle" aria-label="Toggle Navigation Menu">
                     <span></span>
                     <span></span>
                     <span></span>
                 </button>
+                <?php endif; ?>
             </div>
         </div>
     </div>

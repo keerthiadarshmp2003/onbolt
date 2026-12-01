@@ -109,6 +109,7 @@ if (!$order) {
     // If order reference truly cannot be located, render a clear status lookup page instead of a blank redirect
     $pageTitle = 'Order Payment Status | OnBolt';
     $activeNav = 'schools';
+    $hideNavLinks = true;
     require_once __DIR__ . '/../includes/header.php';
     echo '<div style="min-height: 80vh; padding-top: 130px; padding-bottom: 70px; background: #F8FAFC; display:flex; align-items:center;">
         <div class="container" style="max-width: 580px; margin: 0 auto; text-align: center;">
@@ -258,6 +259,7 @@ if ($isSuccess) {
 // Display Clean Payment Status Page if Failed or Pending
 $pageTitle = ($isFailed ? 'Payment Unsuccessful' : 'Payment Status') . ' | OnBolt';
 $activeNav = 'schools';
+$hideNavLinks = true;
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
