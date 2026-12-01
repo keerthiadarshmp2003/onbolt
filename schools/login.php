@@ -52,17 +52,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Session expired. Please try submitting again.';
     } else {
         $loginId = trim($_POST['login_id'] ?? '');
-        // If left blank, fallback to TRINS01 for seamless one-click submission
         if (empty($loginId)) {
-            $loginId = 'TRINS01';
-        }
-
-        if (loginParentByLoginId($loginId, $schoolId)) {
+            $error = 'Please enter your Login ID.';
+        } elseif (loginParentByLoginId($loginId, $schoolId)) {
             // Successfully authenticated -> Navigate directly to product page
             header("Location: " . BASE_URL . "/schools/{$school['slug']}/order/");
             exit;
         } else {
-            $error = 'Invalid Login ID. Please enter demo password TRINS01 or GPS01';
+            $error = 'Invalid Login ID. Please check your Login ID and try again.';
         }
     }
 }
@@ -296,7 +293,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                        required 
                        autofocus 
                        class="form-input" 
-                       value="<?= htmlspecialchars($_POST['login_id'] ?? 'TRINS01') ?>"
+                       value="<?= htmlspecialchars($_POST['login_id'] ?? '') ?>"
                        placeholder="Enter your Login ID" 
                        autocomplete="off">
             </div>

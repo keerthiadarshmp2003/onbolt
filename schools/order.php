@@ -77,12 +77,10 @@ if (empty($schoolOrderCode)) {
     $schoolOrderCode = 'TIS';
 }
 
-// Authentication Gate: Require Parent Login with Demo Password TRINS01 or GPS01 before reaching products
+// Authentication Gate: Require manual Parent Login before reaching products
 if (!isParentLoggedIn($schoolId)) {
-    if (!loginParentByLoginId('TRINS01', $schoolId)) {
-        header("Location: " . BASE_URL . "/schools/{$school['slug']}/login/?prompt=1");
-        exit;
-    }
+    header("Location: " . BASE_URL . "/schools/{$school['slug']}/login/?prompt=1");
+    exit;
 }
 
 // Fetch products for this school with sizes
