@@ -115,14 +115,31 @@ function edviron_create_collect_request(array $orderData): array {
     ];
     $sign = edviron_generate_jwt($signPayload, $cfg['pg_key']);
 
+    // Edviron transaction history & checkout display formatting:
+    // 'className' / 'section' populate Details & Summary -> Class on pg2.edviron.com
+    // 'Parent Name'  => Guardian / Parent Full Name
+    // 'Student Name' => Student full name
+    // 'School Id'    => Institutional School Code (e.g. TIS, GIB, GCB)
+    $passedSchoolCode = trim((string)($orderData['additional_data']['school_id'] ?? ($orderData['school_code'] ?? '')));
+    if (empty($passedSchoolCode) || is_numeric($passedSchoolCode) || $passedSchoolCode === '-') {
+        $prefix = strtoupper(substr((string)$customOrderId, 0, 3));
+        $passedSchoolCode = (!empty($prefix) && ctype_alpha($prefix)) ? $prefix : 'TIS';
+    }
+
+    $passedSchoolName = trim((string)($orderData['school_name'] ?? ($orderData['additional_data']['school_name'] ?? '')));
+
     $customOrderId = (string)($orderData['custom_order_id'] ?? ($orderData['order_id'] ?? $orderRef));
-    // Always pass a unique per-order student_id (never '-') so Edviron's
-    // student-additional-details lookup never loads cached payer details from prior orders.
+    // Always pass a unique per-order student_id prefixed with the selected school code
+    // (never '-') so Edviron shows the selected school code in ID / ID No. without
+    // colliding on student-additional-details across different customers.
     $studentId = trim((string)($orderData['student_id'] ?? ''));
     if ($studentId === '' || $studentId === '-' || is_numeric($studentId)) {
         $studentId = ($customOrderId !== '' && !is_numeric($customOrderId))
             ? $customOrderId
-            : ('STU-' . ($customOrderId !== '' ? $customOrderId : strtoupper(bin2hex(random_bytes(4)))));
+            : ('REQ-' . ($customOrderId !== '' ? $customOrderId : strtoupper(bin2hex(random_bytes(4)))));
+    }
+    if (!empty($passedSchoolCode) && stripos($studentId, $passedSchoolCode . '-') !== 0) {
+        $studentId = $passedSchoolCode . '-' . $studentId;
     }
 
     $payerName = trim((string)($orderData['parent_name'] ?? ($orderData['additional_data']['parent_name'] ?? '')));
@@ -143,17 +160,6 @@ function edviron_create_collect_request(array $orderData): array {
         'student_phone_no' => $phoneNo
     ];
 
-    // Edviron transaction history & checkout display formatting:
-    // 'className' / 'section' populate Details & Summary -> Class on pg2.edviron.com
-    // 'Parent Name'  => Guardian / Parent Full Name
-    // 'Student Name' => Student full name
-    // 'School Id'    => Institutional School Code (e.g. TIS, GIB, GCB)
-    $passedSchoolCode = trim((string)($orderData['additional_data']['school_id'] ?? ''));
-    if (empty($passedSchoolCode) || is_numeric($passedSchoolCode) || $passedSchoolCode === '-') {
-        $prefix = strtoupper(substr((string)$customOrderId, 0, 3));
-        $passedSchoolCode = (!empty($prefix) && ctype_alpha($prefix)) ? $prefix : 'TIS';
-    }
-
     $gradeClassStr = trim((string)($orderData['additional_data']['grade_class'] ?? ($orderData['grade_class'] ?? '')));
     $explicitCls = trim((string)($orderData['student_class'] ?? ($orderData['additional_data']['className'] ?? '')));
     $explicitSec = trim((string)($orderData['student_grade'] ?? ($orderData['additional_data']['section'] ?? '')));
@@ -168,7 +174,8 @@ function edviron_create_collect_request(array $orderData): array {
         'order_ref'    => '-',
         'parent_name'  => $payerName,
         'student_name' => $studentName,
-        'school_id'    => $passedSchoolCode
+        'school_id'    => $passedSchoolCode,
+        'school_name'  => $passedSchoolName
     ];
     if (!empty($orderData['additional_data']) && is_array($orderData['additional_data'])) {
         foreach ($orderData['additional_data'] as $k => $v) {

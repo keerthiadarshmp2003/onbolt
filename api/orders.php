@@ -35,15 +35,22 @@ try {
     $schoolId    = (int)($data['school_id'] ?? ($_SESSION['parent_school_id'] ?? 1));
     $parentId    = !empty($_SESSION['parent_id']) ? (int)$_SESSION['parent_id'] : null;
 
-    // Determine school code for (schoolcode)number Order ID
+    // Determine school code and school name for gateway & order reference
     $schoolCode = 'TIS';
+    $schoolName = '';
     if (!empty($schoolId)) {
-        $scStmt = $pdo->prepare("SELECT s.code, p.code as parent_code FROM schools s LEFT JOIN schools p ON s.parent_id = p.id WHERE s.id = ?");
+        $scStmt = $pdo->prepare("SELECT s.code, s.name, p.code as parent_code FROM schools s LEFT JOIN schools p ON s.parent_id = p.id WHERE s.id = ?");
         $scStmt->execute([$schoolId]);
         $scRow = $scStmt->fetch();
         if ($scRow) {
-            $rawC = !empty($scRow['code']) ? $scRow['code'] : (!empty($scRow['parent_code']) ? $scRow['parent_code'] : 'TIS');
-            $cleanC = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $rawC));
+            $schoolName = trim((string)($scRow['name'] ?? ''));
+            $rawC = !empty($scRow['code']) ? $scRow['code'] : (!empty($scRow['parent_code']) ? $scRow['parent_code'] : '');
+            $cleanC = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$rawC));
+            if (empty($cleanC) && !empty($schoolName)) {
+                $cleanC = (stripos($schoolName, 'trivandrum international') !== false)
+                    ? 'TIS'
+                    : strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $schoolName), 0, 3));
+            }
             if (!empty($cleanC)) $schoolCode = $cleanC;
         }
     }
@@ -175,9 +182,11 @@ try {
         'order_id'         => $paymentRequestId,
         'custom_order_id'  => $paymentRequestId,
         'callback_url'     => $callbackUrl,
-        'student_id'       => $paymentRequestId,
+        'student_id'       => $schoolCode . '-' . $paymentRequestId,
         'student_name'     => $studentName,
         'parent_name'      => $parentName,
+        'school_code'      => $schoolCode,
+        'school_name'      => $schoolName,
         'student_class'    => $studentClass,
         'student_grade'    => $studentGrade,
         'grade_class'      => $gradeClass,
@@ -188,6 +197,7 @@ try {
             'order_ref'    => '-',
             'parent_name'  => $parentName,
             'student_name' => $studentName,
+            'school_name'  => $schoolName,
             'school_id'    => $schoolCode
         ]
     ]);

@@ -152,6 +152,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // If Online Gateway chosen, redirect to Edviron Payment Gateway
                 if (strpos($paymentMethod, 'Online') !== false || strpos($paymentMethod, 'Gateway') !== false || strpos($paymentMethod, 'UPI') !== false) {
                     require_once __DIR__ . '/../includes/edviron.php';
+                    $schoolCode = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($school['code'] ?? '')));
+                    if (empty($schoolCode) && !empty($school['name'])) {
+                        $schoolCode = (stripos($school['name'], 'trivandrum international') !== false)
+                            ? 'TIS'
+                            : strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $school['name']), 0, 3));
+                    }
+                    if (empty($schoolCode)) $schoolCode = 'TIS';
+
                     $callbackUrl = BASE_URL . '/schools/payment_callback.php?request_id=' . urlencode($paymentRequestId) . '&school_id=' . urlencode((string)$school['id']);
                     $collectRes = edviron_create_collect_request([
                         'amount'           => $cartTotals['total'],
@@ -159,9 +167,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'order_id'         => $paymentRequestId,
                         'custom_order_id'  => $paymentRequestId,
                         'callback_url'     => $callbackUrl,
-                        'student_id'       => $paymentRequestId,
+                        'student_id'       => $schoolCode . '-' . $paymentRequestId,
                         'student_name'     => $selectedStudentName,
                         'parent_name'      => $parentName,
+                        'school_code'      => $schoolCode,
+                        'school_name'      => $school['name'] ?? '',
                         'grade_class'      => $selectedGradeClass,
                         'student_email'    => $email,
                         'student_phone_no' => $mobile,
@@ -170,7 +180,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             'order_ref'    => '-',
                             'parent_name'  => $parentName,
                             'student_name' => $selectedStudentName,
-                            'school_id'    => !empty($school['code']) ? $school['code'] : 'TIS'
+                            'school_name'  => $school['name'] ?? '',
+                            'school_id'    => $schoolCode
                         ]
                     ]);
 
