@@ -196,10 +196,10 @@ function loginParentByLoginId(string $loginId, int $schoolId = 0): bool {
             session_regenerate_id(true);
             $_SESSION['parent_id'] = $parent['id'];
             $_SESSION['parent_school_id'] = ($schoolId > 0) ? $schoolId : $parent['school_id'];
-            $_SESSION['parent_login_id'] = 'Trins01';
-            $_SESSION['parent_name'] = $parent['parent_name'] ?: 'Rajesh Kumar';
-            $_SESSION['parent_phone'] = $parent['phone'] ?: '9847012345';
-            $_SESSION['parent_email'] = $parent['email'] ?: 'parent@example.com';
+            $_SESSION['parent_login_id'] = $parent['login_id'] ?? $cleanId;
+            $_SESSION['parent_name'] = $parent['parent_name'] ?? '';
+            $_SESSION['parent_phone'] = $parent['phone'] ?? '';
+            $_SESSION['parent_email'] = $parent['email'] ?? '';
             $_SESSION['parent_last_activity'] = time();
 
             logActivity('parent_login', 'school_portal', (int)$parent['id'], 'parent', "Parent logged in with Demo Password TRINS01 for school #{$schoolId}");

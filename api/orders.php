@@ -63,10 +63,12 @@ try {
             $orderRef = $cleanRef;
         }
     }
-    $parentName  = trim($data['parent_name'] ?? '');
-    $studentName = trim($data['student_name'] ?? '');
-    $gender      = trim($data['gender'] ?? 'Boy');
-    $gradeClass  = trim($data['grade_class'] ?? '');
+    $parentName   = trim($data['parent_name'] ?? '');
+    $studentName  = trim($data['student_name'] ?? '');
+    $gender       = trim($data['gender'] ?? 'Boy');
+    $studentClass = trim((string)($data['student_class'] ?? ''));
+    $studentGrade = trim((string)($data['student_grade'] ?? ''));
+    $gradeClass   = trim($data['grade_class'] ?? '');
     $mobile      = trim($data['mobile'] ?? '');
     $altMobile   = trim($data['alt_mobile'] ?? '');
     $email       = trim($data['email'] ?? '');
@@ -77,7 +79,7 @@ try {
 
     if (empty($studentName) || empty($mobile) || empty($items)) {
         ob_clean();
-        echo json_encode(['success' => false, 'error' => 'Student name, mobile number, and items are mandatory.']);
+        echo json_encode(['success' => false, 'error' => 'Parent Name, Student Name, Mobile Number, and items are mandatory.']);
         exit;
     }
 
@@ -173,14 +175,19 @@ try {
         'order_id'         => $paymentRequestId,
         'custom_order_id'  => $paymentRequestId,
         'callback_url'     => $callbackUrl,
-        'student_id'       => '-',
+        'student_id'       => $paymentRequestId,
         'student_name'     => $studentName,
-        'student_email'    => !empty($email) ? $email : 'parent@onbolt.in',
-        'student_phone_no' => !empty($mobile) ? $mobile : '9876543210',
+        'parent_name'      => $parentName,
+        'student_class'    => $studentClass,
+        'student_grade'    => $studentGrade,
+        'grade_class'      => $gradeClass,
+        'student_email'    => $email,
+        'student_phone_no' => $mobile,
         'additional_data'  => [
             'grade_class'  => $gradeClass,
             'order_ref'    => '-',
             'parent_name'  => $parentName,
+            'student_name' => $studentName,
             'school_id'    => $schoolCode
         ]
     ]);

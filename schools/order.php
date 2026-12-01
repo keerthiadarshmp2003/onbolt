@@ -431,13 +431,76 @@ require_once __DIR__ . '/../includes/header.php';
     box-shadow: 0 4px 12px rgba(255, 103, 2, 0.3);
   }
 
-  /* Product Catalog Cards (Step 2) */
+  /* Product Catalog Cards (Step 2) - Responsive 4-Column Grid & Compact Mobile Layout */
   .products-order-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 1.75rem;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1.25rem;
     margin-bottom: 3.5rem;
     align-items: start;
+  }
+
+  @media (max-width: 1200px) {
+    .products-order-grid {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+    }
+  }
+
+  @media (max-width: 860px) {
+    .products-order-grid {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.75rem;
+      margin-bottom: 5.5rem;
+    }
+    .product-order-card {
+      border-radius: var(--radius-lg);
+    }
+    .product-media-wrap {
+      max-height: 145px;
+    }
+    .product-card-body {
+      padding: 0.75rem;
+    }
+    .product-item-title {
+      font-size: 0.88rem;
+    }
+    .product-price-val {
+      font-size: 1rem !important;
+    }
+    .size-chart-trigger-btn {
+      padding: 0.2rem 0.5rem;
+      font-size: 0.7rem;
+    }
+    .size-chip-btn {
+      padding: 0.2rem 0.45rem !important;
+      font-size: 0.75rem !important;
+      min-width: 30px !important;
+    }
+    .size-chips-wrap {
+      gap: 0.3rem !important;
+      margin-bottom: 0.5rem !important;
+    }
+    .product-select-toggle-btn {
+      padding: 0.45rem 0.75rem !important;
+      font-size: 0.8rem !important;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .products-order-grid {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.5rem;
+    }
+    .product-media-wrap {
+      max-height: 120px;
+    }
+    .product-card-body {
+      padding: 0.55rem;
+    }
+    .product-item-title {
+      font-size: 0.82rem;
+    }
   }
 
   .product-order-card {
@@ -1085,19 +1148,51 @@ require_once __DIR__ . '/../includes/header.php';
     box-shadow: 0 6px 16px rgba(255, 103, 2, 0.35);
   }
 
-  /* Sticky Cart / Summary Bar */
+  /* Sticky Cart / Summary Bar - Always accessible on Mobile & Desktop */
   .sticky-order-bar {
     position: fixed;
     bottom: 0;
     left: 0;
     right: 0;
-    background: rgba(30, 37, 48, 0.95);
-    backdrop-filter: blur(10px);
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
-    padding: 0.85rem 1.5rem;
-    z-index: 1000;
-    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.2);
+    background: rgba(15, 23, 42, 0.97);
+    backdrop-filter: blur(12px);
+    border-top: 2px solid var(--wizard-accent);
+    padding: 0.75rem 1.5rem;
+    z-index: 99999;
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.25);
     display: none;
+  }
+
+  @media (max-width: 768px) {
+    .sticky-order-bar {
+      padding: 0.6rem 0.85rem;
+    }
+    .sticky-order-inner {
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .sticky-order-stats {
+      gap: 0.5rem;
+    }
+    .sticky-badge {
+      font-size: 0.72rem;
+      padding: 0.2rem 0.5rem;
+    }
+    .sticky-pricing-label {
+      font-size: 0.62rem;
+    }
+    .sticky-pricing-val {
+      font-size: 1.05rem;
+    }
+    .sticky-order-bar .btn-lg {
+      padding: 0.45rem 0.9rem !important;
+      font-size: 0.82rem !important;
+    }
+    #wizard-step-2 {
+      padding-bottom: 85px;
+    }
   }
   .sticky-order-inner {
     max-width: 1080px;
@@ -1625,7 +1720,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
                     <button type="button" class="btn btn-primary btn-lg" onclick="goToStep(3)" style="box-shadow: 0 4px 14px rgba(255,103,2,0.4);">
-                        <span>Proceed to Details &rarr;</span>
+                        <span>Proceed / Next &rarr;</span>
                     </button>
                 </div>
             </div>
@@ -1967,10 +2062,6 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
-        <button type="button" class="btn btn-primary btn-sm" style="width: 100%; padding: 0.8rem; font-weight: 800;" onclick="closeSizeChartModal()">Got It, Close Guide</button>
-    </div>
-</div>
-
 <!-- ==================== SECURE ONLINE PAYMENT GATEWAY MODAL ==================== -->
 <div class="modal-backdrop" id="portal-payment-modal" style="display:none; z-index:99999;">
     <div class="modal-box" style="max-width: 580px; padding: 0; overflow: hidden; border-radius: var(--radius-xl); border: 1.5px solid var(--wizard-border); box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);">
@@ -2299,6 +2390,15 @@ require_once __DIR__ . '/../includes/header.php';
 
             if (missingSizeNames.length > 0) {
                 showPortalAlert("Size didn't select for: " + missingSizeNames.join(', ') + ".\nPlease select a size before proceeding.", 'Size Required', 'warning');
+                return;
+            }
+        }
+
+        if (step >= 4) {
+            if (!syncParentDetailsFromForm(true)) {
+                if (state.currentStep !== 3) {
+                    goToStep(3);
+                }
                 return;
             }
         }
@@ -2713,23 +2813,36 @@ require_once __DIR__ . '/../includes/header.php';
         }
     }
 
-    // Step 3: Save Details and Proceed
-    function saveParentDetailsAndProceed() {
-        const pName = document.getElementById('input-parent-name').value.trim();
-        const sName = document.getElementById('input-student-name').value.trim();
-        const sClass = document.getElementById('input-student-class').value.trim();
-        const sGrade = document.getElementById('input-student-grade').value.trim();
+    // Step 3: Sync Details from Form & Validate
+    function syncParentDetailsFromForm(showAlert = true) {
+        const pNameEl = document.getElementById('input-parent-name');
+        const sNameEl = document.getElementById('input-student-name');
+        const sClassEl = document.getElementById('input-student-class');
+        const sGradeEl = document.getElementById('input-student-grade');
+        const mobEl = document.getElementById('input-mobile');
+        const emailEl = document.getElementById('input-email');
+        const addrEl = document.getElementById('input-address');
+        const pinEl = document.getElementById('input-pincode');
+        const distEl = document.getElementById('input-district-state');
+        const altMobEl = document.getElementById('input-alt-mobile');
+
+        const pName = pNameEl ? pNameEl.value.trim() : '';
+        const sName = sNameEl ? sNameEl.value.trim() : '';
+        const sClass = sClassEl ? sClassEl.value.trim() : '';
+        const sGrade = sGradeEl ? sGradeEl.value.trim() : '';
         const genderRadio = document.querySelector('input[name="student_gender"]:checked');
         const gender = genderRadio ? genderRadio.value : (state.selectedGender || 'Boy');
-        const mob = document.getElementById('input-mobile').value.trim();
-        const email = document.getElementById('input-email').value.trim();
-        const addr = document.getElementById('input-address').value.trim();
-        const pin = document.getElementById('input-pincode').value.trim();
-        const dist = document.getElementById('input-district-state').value.trim();
+        const mob = mobEl ? mobEl.value.trim() : '';
+        const email = emailEl ? emailEl.value.trim() : '';
+        const addr = addrEl ? addrEl.value.trim() : '';
+        const pin = pinEl ? pinEl.value.trim() : '';
+        const dist = distEl ? distEl.value.trim() : '';
 
         if (!pName || !sName || !sClass || !sGrade || !mob || !email || !addr || !pin) {
-            showPortalAlert('Please fill in all mandatory fields (*).', 'Incomplete Form', 'warning');
-            return;
+            if (showAlert) {
+                showPortalAlert('Please fill in all mandatory fields (*).', 'Incomplete Form', 'warning');
+            }
+            return false;
         }
 
         state.parentDetails.parentName = pName;
@@ -2739,13 +2852,18 @@ require_once __DIR__ . '/../includes/header.php';
         state.parentDetails.studentGrade = sGrade;
         state.parentDetails.gradeClass = `${sClass} (${sGrade})`;
         state.parentDetails.mobile = mob;
-        state.parentDetails.altMobile = document.getElementById('input-alt-mobile').value.trim();
+        state.parentDetails.altMobile = altMobEl ? altMobEl.value.trim() : '';
         state.parentDetails.email = email;
         state.parentDetails.address = addr;
         state.parentDetails.pincode = pin;
         state.parentDetails.districtState = dist;
+        return true;
+    }
 
-        goToStep(4);
+    function saveParentDetailsAndProceed() {
+        if (syncParentDetailsFromForm(true)) {
+            goToStep(4);
+        }
     }
 
     // Step 4: Populate Verification
@@ -3310,17 +3428,32 @@ Please confirm this order. Thank you!`;
         btn.disabled = true;
         btn.innerHTML = '<span>🔒 Connecting to Secure Payment Gateway...</span>';
 
+        const pName = (state.parentDetails.parentName || '').trim();
+        const sName = (state.parentDetails.studentName || '').trim();
+        const mob = (state.parentDetails.mobile || '').trim();
+        const em = (state.parentDetails.email || '').trim();
+
+        if (!pName || !sName || !mob) {
+            showPortalAlert('Parent Name, Student Name, and Mobile Number are required before proceeding to payment.', 'Incomplete Details', 'warning');
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+            goToStep(3);
+            return;
+        }
+
         const payload = {
             order_reference: null,
             school_id: state.selectedCategory.id,
-            parent_name: state.parentDetails.parentName || 'Parent Guardian',
-            student_name: state.parentDetails.studentName || 'Student',
+            parent_name: pName,
+            student_name: sName,
             gender: state.parentDetails.studentGender || 'Boy',
-            grade_class: state.parentDetails.gradeClass || state.selectedClass || 'Class 5',
-            mobile: state.parentDetails.mobile || '9876543210',
-            alt_mobile: state.parentDetails.altMobile || '',
-            email: state.parentDetails.email || 'parent@example.com',
-            delivery_address: state.parentDetails.address || 'Campus Counter Delivery',
+            student_class: state.parentDetails.studentClass || '',
+            student_grade: state.parentDetails.studentGrade || '',
+            grade_class: state.parentDetails.gradeClass || state.selectedClass || '',
+            mobile: mob,
+            alt_mobile: (state.parentDetails.altMobile || '').trim(),
+            email: em,
+            delivery_address: state.parentDetails.address || '',
             pincode: state.parentDetails.pincode || '',
             state_district: state.parentDetails.districtState || '',
             items: itemsPayload,

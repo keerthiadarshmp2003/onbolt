@@ -159,17 +159,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'order_id'         => $paymentRequestId,
                         'custom_order_id'  => $paymentRequestId,
                         'callback_url'     => $callbackUrl,
-                        'student_id'       => '-',
+                        'student_id'       => $paymentRequestId,
                         'student_name'     => $selectedStudentName,
+                        'parent_name'      => $parentName,
+                        'grade_class'      => $selectedGradeClass,
                         'student_email'    => $email,
                         'student_phone_no' => $mobile,
                         'additional_data'  => [
-                            'grade_class' => $selectedGradeClass,
-                            'order_ref'   => '-',
-                            'parent_name' => $parentName,
-                            'school_id'   => !empty($school['code']) ? $school['code'] : 'TIS'
+                            'grade_class'  => $selectedGradeClass,
+                            'order_ref'    => '-',
+                            'parent_name'  => $parentName,
+                            'student_name' => $selectedStudentName,
+                            'school_id'    => !empty($school['code']) ? $school['code'] : 'TIS'
                         ]
-                    ], (int)$school['id']);
+                    ]);
 
                     if ($collectRes['success'] && !empty($collectRes['collect_request_url'])) {
                         $collectId = $collectRes['collect_request_id'] ?? '';

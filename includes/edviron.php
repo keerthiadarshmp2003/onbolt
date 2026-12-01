@@ -47,6 +47,25 @@ function edviron_decode_jwt(string $jwt, ?string $secret = null): ?array {
 }
 
 /**
+ * Split a combined grade/class string (e.g. "12 (A)", "12-A", "Grade 6/B") into [className, section]
+ */
+function edviron_split_grade_class(string $gradeClass, string $explicitClass = '', string $explicitSection = ''): array {
+    $cls = trim($explicitClass);
+    $sec = trim($explicitSection);
+    if ($cls !== '' || $sec !== '') {
+        return [$cls, $sec];
+    }
+    $raw = trim($gradeClass);
+    if ($raw === '') {
+        return ['', ''];
+    }
+    if (preg_match('/^(.*?)\s*[\(\-\/]\s*([A-Za-z0-9]+)\s*\)?$/', $raw, $m)) {
+        return [trim($m[1]), trim($m[2])];
+    }
+    return [$raw, ''];
+}
+
+/**
  * Creates an Edviron Collect Request for an order.
  *
  * @param array $orderData [
@@ -97,10 +116,19 @@ function edviron_create_collect_request(array $orderData): array {
     $sign = edviron_generate_jwt($signPayload, $cfg['pg_key']);
 
     $customOrderId = (string)($orderData['custom_order_id'] ?? ($orderData['order_id'] ?? $orderRef));
-    $studentId = (string)($orderData['student_id'] ?? '-');
-    if ($studentId === '' || is_numeric($studentId)) {
-        $studentId = '-';
+    // Always pass a unique per-order student_id (never '-') so Edviron's
+    // student-additional-details lookup never loads cached payer details from prior orders.
+    $studentId = trim((string)($orderData['student_id'] ?? ''));
+    if ($studentId === '' || $studentId === '-' || is_numeric($studentId)) {
+        $studentId = ($customOrderId !== '' && !is_numeric($customOrderId))
+            ? $customOrderId
+            : ('STU-' . ($customOrderId !== '' ? $customOrderId : strtoupper(bin2hex(random_bytes(4)))));
     }
+
+    $payerName = trim((string)($orderData['parent_name'] ?? ($orderData['additional_data']['parent_name'] ?? '')));
+    $studentName = trim((string)($orderData['student_name'] ?? ($orderData['additional_data']['student_name'] ?? '')));
+    $email = trim((string)($orderData['student_email'] ?? ($orderData['email'] ?? ($orderData['parent_email'] ?? ''))));
+    $phoneNo = trim((string)($orderData['student_phone_no'] ?? ($orderData['mobile'] ?? ($orderData['parent_mobile'] ?? ''))));
 
     $postData = [
         'school_id'        => $cfg['school_id'],
@@ -110,27 +138,37 @@ function edviron_create_collect_request(array $orderData): array {
         'order_id'         => $customOrderId,
         'custom_order_id'  => $customOrderId,
         'student_id'       => $studentId,
-        'student_name'     => (string)($orderData['student_name'] ?? 'Student'),
-        'student_email'    => (string)($orderData['student_email'] ?? 'parent@onbolt.in'),
-        'student_phone_no' => (string)($orderData['student_phone_no'] ?? '9876543210')
+        'student_name'     => $studentName ?: ($payerName ?: 'Student'),
+        'student_email'    => $email,
+        'student_phone_no' => $phoneNo
     ];
 
-    // Edviron transaction history column formatting:
-    // 'Grade Class' => Student grade/class (e.g. 12 (A))
-    // 'Order Ref'   => '-' (Order ID is displayed in primary 'Order ID' column)
-    // 'Parent Name' => Guardian name (e.g. MANIKANDAN V)
-    // 'School Id'   => Institutional School Code (e.g. TIS, GIB, GCB)
+    // Edviron transaction history & checkout display formatting:
+    // 'className' / 'section' populate Details & Summary -> Class on pg2.edviron.com
+    // 'Parent Name'  => Guardian / Parent Full Name
+    // 'Student Name' => Student full name
+    // 'School Id'    => Institutional School Code (e.g. TIS, GIB, GCB)
     $passedSchoolCode = trim((string)($orderData['additional_data']['school_id'] ?? ''));
     if (empty($passedSchoolCode) || is_numeric($passedSchoolCode) || $passedSchoolCode === '-') {
         $prefix = strtoupper(substr((string)$customOrderId, 0, 3));
         $passedSchoolCode = (!empty($prefix) && ctype_alpha($prefix)) ? $prefix : 'TIS';
     }
 
+    $gradeClassStr = trim((string)($orderData['additional_data']['grade_class'] ?? ($orderData['grade_class'] ?? '')));
+    $explicitCls = trim((string)($orderData['student_class'] ?? ($orderData['additional_data']['className'] ?? '')));
+    $explicitSec = trim((string)($orderData['student_grade'] ?? ($orderData['additional_data']['section'] ?? '')));
+    list($classNamePart, $sectionPart) = edviron_split_grade_class($gradeClassStr, $explicitCls, $explicitSec);
+
     $additional = [
-        'grade_class' => (string)($orderData['additional_data']['grade_class'] ?? ''),
-        'order_ref'   => '-',
-        'parent_name' => (string)($orderData['additional_data']['parent_name'] ?? ''),
-        'school_id'   => $passedSchoolCode
+        'grade_class'  => $gradeClassStr,
+        'className'    => $classNamePart,
+        'class_name'   => $classNamePart,
+        'section'      => $sectionPart,
+        'rollNumber'   => $studentId,
+        'order_ref'    => '-',
+        'parent_name'  => $payerName,
+        'student_name' => $studentName,
+        'school_id'    => $passedSchoolCode
     ];
     if (!empty($orderData['additional_data']) && is_array($orderData['additional_data'])) {
         foreach ($orderData['additional_data'] as $k => $v) {
