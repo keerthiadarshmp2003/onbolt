@@ -38,47 +38,69 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
 }
 
-// Fetch Order if Reference Provided
-if (!empty($orderRef)) {
-    $cleanRef = strtoupper(str_replace(['-', ' '], '', $orderRef));
-    $stmt = $pdo->prepare("SELECT o.*, s.name as school_name, s.logo as school_logo, s.slug as school_slug, s.code as school_code 
-                           FROM orders o 
-                           LEFT JOIN schools s ON o.school_id = s.id 
-                           WHERE (o.order_reference = ? 
-                                  OR o.id = ? 
-                                  OR UPPER(REPLACE(REPLACE(o.order_reference, '-', ''), ' ', '')) = ?
-                                  OR o.order_reference LIKE ?
-                                  OR o.mobile = ?) 
-                           ORDER BY o.id DESC LIMIT 1");
-    $stmt->execute([$orderRef, $orderRef, $cleanRef, "%{$orderRef}%", $orderRef]);
-    $order = $stmt->fetch();
+// Fetch Order if Reference or Mobile Provided
+$matchedOrders = [];
+$searchQuery = !empty($orderRef) ? $orderRef : $mobile;
 
-    if ($order) {
-        $itemStmt = $pdo->prepare("SELECT oi.*, p.featured_image 
-                                   FROM order_items oi 
-                                   LEFT JOIN products p ON oi.product_id = p.id 
-                                   WHERE oi.order_id = ?");
-        $itemStmt->execute([$order['id']]);
-        $items = $itemStmt->fetchAll();
-    } else {
-        $error = "No order found matching Reference '{$orderRef}'. Please verify your Order ID and try again.";
+if (!empty($searchQuery)) {
+    $cleanDigits = preg_replace('/\D/', '', $searchQuery);
+    $cleanRef = strtoupper(str_replace(['-', ' '], '', $searchQuery));
+
+    // Check if query is 10-digit mobile number or standard reference
+    if (strlen($cleanDigits) >= 10) {
+        $last10 = substr($cleanDigits, -10);
+        $stmt = $pdo->prepare("SELECT o.*, s.name as school_name, s.logo as school_logo, s.slug as school_slug, s.code as school_code 
+                               FROM orders o 
+                               LEFT JOIN schools s ON o.school_id = s.id 
+                               WHERE (REPLACE(REPLACE(o.mobile, ' ', ''), '-', '') LIKE ? OR REPLACE(REPLACE(COALESCE(o.alt_mobile, ''), ' ', ''), '-', '') LIKE ?)
+                                 AND o.order_reference IS NOT NULL 
+                                 AND o.order_reference != ''
+                               ORDER BY o.id DESC");
+        $stmt->execute(["%{$last10}", "%{$last10}"]);
+        $matchedOrders = $stmt->fetchAll();
     }
-} elseif (!empty($mobile)) {
-    $stmt = $pdo->prepare("SELECT o.*, s.name as school_name, s.logo as school_logo, s.slug as school_slug, s.code as school_code 
-                           FROM orders o 
-                           LEFT JOIN schools s ON o.school_id = s.id 
-                           WHERE o.mobile = ? OR o.alt_mobile = ? 
-                           ORDER BY o.id DESC LIMIT 1");
-    $stmt->execute([$mobile, $mobile]);
-    $order = $stmt->fetch();
 
-    if ($order) {
+    if (empty($matchedOrders)) {
+        $stmt = $pdo->prepare("SELECT o.*, s.name as school_name, s.logo as school_logo, s.slug as school_slug, s.code as school_code 
+                               FROM orders o 
+                               LEFT JOIN schools s ON o.school_id = s.id 
+                               WHERE (o.order_reference = ? 
+                                      OR o.id = ? 
+                                      OR UPPER(REPLACE(REPLACE(o.order_reference, '-', ''), ' ', '')) = ?
+                                      OR o.order_reference LIKE ?
+                                      OR o.mobile LIKE ?)
+                                 AND o.order_reference IS NOT NULL 
+                                 AND o.order_reference != ''
+                               ORDER BY o.id DESC");
+        $stmt->execute([$searchQuery, $searchQuery, $cleanRef, "%{$searchQuery}%", "%{$searchQuery}%"]);
+        $matchedOrders = $stmt->fetchAll();
+    }
+
+    if (!empty($matchedOrders)) {
+        // If a specific order ID was requested in query, pick that; otherwise default to newest
+        $requestedId = (int)($_GET['order_id'] ?? 0);
+        $order = null;
+        if ($requestedId > 0) {
+            foreach ($matchedOrders as $mo) {
+                if ((int)$mo['id'] === $requestedId) {
+                    $order = $mo;
+                    break;
+                }
+            }
+        }
+        if (!$order) {
+            $order = $matchedOrders[0];
+        }
+
         $itemStmt = $pdo->prepare("SELECT oi.*, p.featured_image 
                                    FROM order_items oi 
                                    LEFT JOIN products p ON oi.product_id = p.id 
                                    WHERE oi.order_id = ?");
         $itemStmt->execute([$order['id']]);
         $items = $itemStmt->fetchAll();
+        $orderRef = $order['order_reference'];
+    } else {
+        $error = "No orders found matching '{$searchQuery}'. Please verify your Order Reference ID or 10-digit Parent Mobile Number.";
     }
 }
 
@@ -230,7 +252,7 @@ require_once __DIR__ . '/../includes/header.php';
             Track Your Uniform Order
         </h1>
         <p style="color:#6B7280; font-size:15px; margin:0; max-width:600px; margin:0 auto;">
-            Enter your order reference number to check real-time production, packing, and dispatch milestones.
+            Enter your Order Reference ID or Registered Mobile Number to check real-time production, packing, and dispatch milestones.
         </p>
     </div>
 </div>
@@ -251,13 +273,13 @@ require_once __DIR__ . '/../includes/header.php';
     <?php endif; ?>
 
     <!-- Search Form Card -->
-    <div style="background:#ffffff; border-radius:20px; border:1.5px solid #E2E8F0; padding:28px 32px; box-shadow:0 10px 25px -5px rgba(0,0,0,0.05); margin-bottom:40px; max-width:640px; margin-left:auto; margin-right:auto;">
+    <div style="background:#ffffff; border-radius:20px; border:1.5px solid #E2E8F0; padding:28px 32px; box-shadow:0 10px 25px -5px rgba(0,0,0,0.05); margin-bottom:30px; max-width:680px; margin-left:auto; margin-right:auto;">
         <form action="<?= BASE_URL ?>/schools/track-order.php" method="GET" class="track-form-grid" style="display:grid; grid-template-columns:1fr auto; gap:14px; align-items:end;">
             <div>
                 <label style="display:block; font-size:13px; font-weight:800; color:#1E293B; margin-bottom:8px;">
-                    Order Reference Number *
+                    Order Reference ID or Registered Mobile Number *
                 </label>
-                <input type="text" name="ref" required value="<?= sanitize($orderRef) ?>" placeholder="Enter your Order ID" class="track-order-input" style="width:100%; padding:13px 18px; border-radius:12px; border:1.5px solid #CBD5E1; font-weight:700; text-transform:uppercase; outline:none; font-size:15px; box-sizing:border-box;">
+                <input type="text" name="ref" required value="<?= sanitize($searchQuery ?: ($orderRef ?: $mobile)) ?>" placeholder="Enter Order ID (e.g. GLO538716) or 10-digit Mobile" class="track-order-input" style="width:100%; padding:13px 18px; border-radius:12px; border:1.5px solid #CBD5E1; font-weight:700; outline:none; font-size:15px; box-sizing:border-box;">
             </div>
 
             <div>
@@ -268,6 +290,27 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
         </form>
     </div>
+
+    <?php if (!empty($matchedOrders) && count($matchedOrders) > 1): ?>
+        <!-- Multiple Orders Switcher Bar -->
+        <div style="background:#F8FAFC; border:1.5px solid #E2E8F0; border-radius:14px; padding:14px 20px; margin-bottom:25px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+            <div style="font-size:13px; font-weight:700; color:#475569;">
+                📦 Found <strong><?= count($matchedOrders) ?> orders</strong> for your account. Select an order to view tracking:
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                <?php foreach ($matchedOrders as $mo): ?>
+                    <?php
+                    $refText = !empty($mo['order_reference']) ? (string)$mo['order_reference'] : ('Order #' . $mo['id']);
+                    $studentText = !empty($mo['student_name']) ? (string)$mo['student_name'] : 'Student';
+                    ?>
+                    <a href="<?= BASE_URL ?>/schools/track-order.php?ref=<?= urlencode((string)$searchQuery) ?>&order_id=<?= $mo['id'] ?>" 
+                       style="padding:6px 14px; border-radius:8px; font-size:12px; font-weight:800; text-decoration:none; transition:all 0.2s; <?= (int)$mo['id'] === (int)$order['id'] ? 'background:#FF6702; color:#ffffff; box-shadow:0 2px 6px rgba(255,103,2,0.3);' : 'background:#ffffff; color:#334155; border:1px solid #CBD5E1;' ?>">
+                        <?= htmlspecialchars($refText) ?> (<?= htmlspecialchars($studentText) ?>)
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    <?php endif; ?>
 
     <?php if ($order): ?>
         <?php
@@ -399,16 +442,27 @@ require_once __DIR__ . '/../includes/header.php';
                             </span>
                         </div>
                     <?php else: ?>
+                        <?php 
+                        $carrierPortalUrl = getCourierTrackingUrl($courierName, $trackingNum);
+                        ?>
                         <div style="background:#F0FDF4; border:1px solid #BBF7D0; border-radius:12px; padding:16px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-top:20px;">
                             <div>
                                 <div style="font-size:12px; text-transform:uppercase; font-weight:800; color:#15803D;">Dispatch Carrier Info</div>
                                 <div style="font-size:15px; font-weight:800; color:#166534; margin-top:2px;">
-                                    Courier: <?= sanitize($courierName) ?> &bull; Waybill / AWB: <code><?= sanitize($trackingNum) ?></code>
+                                    Courier: <strong><?= sanitize($courierName) ?></strong> &bull; Tracking / AWB: <code><?= sanitize($trackingNum) ?></code>
                                 </div>
                             </div>
-                            <span style="font-size:12px; font-weight:700; color:#15803D; background:#DCFCE7; padding:4px 10px; border-radius:6px;">
-                                ✓ Live Courier Track Active
-                            </span>
+                            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                                <?php if (!empty($carrierPortalUrl)): ?>
+                                    <a href="<?= htmlspecialchars($carrierPortalUrl) ?>" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:800; color:#ffffff; background:#16A34A; padding:8px 16px; border-radius:8px; text-decoration:none; box-shadow:0 2px 6px rgba(22,163,74,0.3); transition:background 0.2s;">
+                                        <span>Track on <?= sanitize($courierName) ?> Portal</span>
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                                    </a>
+                                <?php endif; ?>
+                                <span style="font-size:12px; font-weight:700; color:#15803D; background:#DCFCE7; padding:8px 12px; border-radius:8px;">
+                                    ✓ Carrier Dispatched
+                                </span>
+                            </div>
                         </div>
                     <?php endif; ?>
                 <?php endif; ?>
